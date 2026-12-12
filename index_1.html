@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Anna Lena und die Mitternachtsuhr</title>
+<meta name="claude:search" content="Ein kleines Rätsel-Abenteuer im 16-Bit-Pixel-Stil der 90er zum Spielen im Browser, etwa eine halbe Stunde lang. Man läuft als Aschenputtel-Heldin Anna Lena von Raum zu Raum, schiebt Säcke, zündet Fackeln, läutet Glocken, rutscht über Eis und überlistet die Ziege Nöbert. Steuerung per Steuerkreuz auf dem Handy oder Tastatur. 16-Bit-Adventure der 90er, Top-down-Rätselspiel, Märchenspiel.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#1b1726;--ink:#f4efe6;--gold:#e8c46a;--panel:#2a2438;--line:#4a4160}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Pixelify Sans",Georgia,serif;overflow:hidden;overscroll-behavior:none}
+body{display:flex;justify-content:center;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#wrap{width:100%;max-width:min(100vw,calc((100vh - 250px)*11/9));max-width:min(100vw,calc((100dvh - 250px)*11/9));min-width:260px;display:flex;flex-direction:column}
+#hud{height:44px;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:20px}
+#hud .it{opacity:.22;filter:grayscale(1)}#hud .it.on{opacity:1;filter:none}
+#hud .sp{flex:1}
+#bagbtn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:15px}
+#stage{position:relative;width:100%;aspect-ratio:11/9;background:#000}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+#dlg{position:absolute;left:6px;right:6px;bottom:6px;background:linear-gradient(#27358c,#141c5a);border:3px solid #f4efe6;box-shadow:0 0 0 2px #0c1038,inset 0 0 0 1px #6a78d0;border-radius:6px;padding:10px 12px;font-size:16px;line-height:1.35;display:none}
+#dlg b{color:var(--gold)}
+#dnext{text-align:right;color:var(--gold);font-size:12px;margin-top:2px}
+#dchoices button{display:block;width:100%;text-align:left;margin-top:7px;background:rgba(255,255,255,.1);border:1px solid #6a78d0;border-radius:6px;padding:9px 10px;font-size:15px}
+#toast{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(27,23,38,.9);border:1px solid var(--line);border-radius:14px;padding:4px 12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.ov{position:absolute;inset:0;background:rgba(27,23,38,.97);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;overflow:auto}
+.ov h1{font-size:24px;margin:0 0 6px;color:var(--gold);font-weight:normal;letter-spacing:.5px}
+.ov p{margin:6px 0;font-size:15px;line-height:1.4;max-width:30em}
+.ov button{margin-top:10px;background:var(--gold);color:#2a2010;border:0;border-radius:8px;padding:10px 20px;font-size:16px}
+.ov button.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:8px 14px}
+#bag{justify-content:flex-start;text-align:left;align-items:stretch}
+#bag h1{text-align:center}
+#bag ul{margin:4px 0 8px;padding-left:20px;font-size:15px;line-height:1.45}
+#bag .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#pad{flex:1;min-height:190px;display:flex;align-items:center;justify-content:space-between;padding:10px 22px;touch-action:none}
+#dpad{position:relative;width:156px;height:156px}
+#dpad button{position:absolute;width:52px;height:52px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:20px;touch-action:none}
+#dpad button.dn,#abtn.dn{background:#5a4f78}
+#bu{left:52px;top:0}#bd{left:52px;top:104px}#bl{left:0;top:52px}#br{left:104px;top:52px}
+#abtn{width:86px;height:86px;border-radius:50%;background:var(--panel);border:2px solid var(--gold);font-size:26px;color:var(--gold);touch-action:none}
+#keys{font-size:12px;opacity:.55;text-align:center;padding-bottom:6px}
+@media (hover:none){#keys{display:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <span class="it" id="i-kleid" title="Kleid">👗</span><span class="it" id="i-schuhe" title="Schuhe">👠</span><span class="it" id="i-kutsche" title="Kutsche">🎃</span><span class="it" id="i-zeiger" title="Uhrzeiger">🕛</span>
+    <span class="sp"></span><button id="bagbtn">Tasche</button>
+  </div>
+  <div id="stage">
+    <canvas id="c" width="704" height="576"></canvas>
+    <div id="toast"></div>
+    <div id="dlg"><div id="dtext"></div><div id="dchoices"></div><div id="dnext">▼ weiter</div></div>
+    <div class="ov" id="title" style="display:flex">
+      <h1>Anna Lena<br>und die Mitternachtsuhr</h1>
+      <p>Ein Märchen-Abenteuer mit Rätseln, Glitzer und einer sehr sturen Ziege.</p>
+      <button id="startbtn">Spiel starten</button>
+      <button id="contbtn" class="sec" style="display:none">Weiterspielen</button>
+    </div>
+    <div class="ov" id="bag">
+      <h1>Tasche</h1>
+      <div id="bagbody"></div>
+      <div class="row">
+        <button class="sec" id="tippbtn">Tipp</button>
+        <button class="sec" id="resetbtn">Raum neu betreten</button>
+        <button class="sec" id="newbtn">Neues Spiel</button>
+        <button id="closebag">Zurück</button>
+      </div>
+      <p id="tipptext" style="color:var(--gold);align-self:center"></p>
+    </div>
+    <div class="ov" id="end">
+      <h1>Ende</h1>
+      <p>Und weil die Turmuhr nie zwölf schlug, tanzten sie bis zum Frühstück.</p>
+      <p>Nöbert bekam einen eigenen Platz am Buffet. Gefragt, ob es ihm schmeckt, sagte er, was er immer sagt.</p>
+      <p style="color:var(--gold);font-size:18px;margin-top:14px">Für Anna Lena Nöbauer,<br>die jedes Rätsel knackt.</p>
+      <button id="againbtn" class="sec">Noch einmal spielen</button>
+    </div>
+  </div>
+  <div id="pad">
+    <div id="dpad"><button id="bu">▲</button><button id="bl">◀</button><button id="br">▶</button><button id="bd">▼</button></div>
+    <button id="abtn">A</button>
+  </div>
+  <div id="keys">Tastatur: Pfeiltasten oder WASD laufen · Leertaste ansehen, reden, benutzen</div>
+</div>
+<script>
+"use strict";
+const T=16,S=4,W=11,H=9,$=id=>document.getElementById(id);
+const cv=$('c'),g=cv.getContext('2d');
+const DV={n:[0,-1],s:[0,1],w:[-1,0],e:[1,0]};
+const TRANS=420;const SAVE='annalena_mitternacht_v1';
+let st,P={x:5,y:7,px:80,py:112,dir:'s'},ents=[],mv=null,dlg=null,paused=true,entry={x:5,y:7},trans=null,waldStep=0,bellSeq=[],uhrZug=0,now=0;
+function fresh(){return{room:'kueche',x:5,y:7,flags:{fk:[0,1,1,1,0],code:[0,0,0],uhr:3},items:[],notes:[]}}
+const has=i=>st.items.includes(i);
+function save(){try{st.x=P.x;st.y=P.y;localStorage.setItem(SAVE,JSON.stringify(st))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(SAVE));if(s&&s.room&&s.flags)return s}catch(e){}return null}
+
+/* ---------- Ton ---------- */
+let ac=null;
+function beep(f,d=.12,type='square',v=.04){try{if(!ac)return;const o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=f;q.gain.setValueAtTime(v,ac.currentTime);q.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(q);q.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function jingle(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.16),i*110))}
+function initAudio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+
+/* ---------- Dialog ---------- */
+function fmt(t){const m=/^([^:]{2,14}): /.exec(t);return m?'<b>'+m[1]+':</b> '+t.slice(m[0].length):t}
+function say(lines,then){dlg={lines:[].concat(lines),i:0,then};showDlg()}
+function showDlg(){const l=dlg.lines[dlg.i],c=$('dchoices');c.innerHTML='';$('dlg').style.display='block';
+  if(typeof l==='string'){$('dtext').innerHTML=fmt(l);$('dnext').style.display='block'}
+  else{$('dtext').innerHTML=fmt(l.t);$('dnext').style.display='none';
+    l.choices.forEach(ch=>{const b=document.createElement('button');b.textContent=ch.t;b.onclick=ev=>{ev.stopPropagation();dlg=null;$('dlg').style.display='none';ch.fn()};c.appendChild(b)})}}
+function advance(){if(!dlg)return;const l=dlg.lines[dlg.i];if(typeof l!=='string')return;dlg.i++;beep(880,.03,'square',.015);
+  if(dlg.i>=dlg.lines.length){const t=dlg.then;dlg=null;$('dlg').style.display='none';if(t)t()}else showDlg()}
+let toastT=0;
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,1800)}
+function give(item){if(!has(item))st.items.push(item);hud();jingle();save()}
+function hud(){['kleid','schuhe','kutsche','zeiger'].forEach(i=>$('i-'+i).classList.toggle('on',has(i)))}
+
+/* ---------- Räume ---------- */
+const NOE='Nöbert: NÖ, du Bauer!';
+const BELLS={blau:['Die blaue Glocke','#4a7fd6',784],rot:['Die rote Glocke','#d64a4a',392],gruen:['Die grüne Glocke','#4aa85a',659],gelb:['Die gelbe Glocke','#e3c23e',523]};
+const BELLOK=['gelb','blau','rot','gruen'],WALDOK=['n','w','w','n'];
+function allLit(){return st.flags.fk.every(v=>v)}
+const ROOMS={
+kueche:{th:'in',n:'hof',w:'keller',e:'kammer',name:'Küche',map:[
+"#####D#####",
+"#G.......G#",
+"#.##...##.#",
+"#.........#",
+"...........",
+"#.........#",
+"#.........#",
+"#.........#",
+"###########"],
+ ents(){const f=st.flags.linsen;return[
+  {t:'sack',x:f?1:3,y:f?1:3,push:!f,solid:true},{t:'sack',x:f?9:7,y:f?1:3,push:!f,solid:true},
+  {t:'maus',x:5,y:5,solid:true,act(){say(st.flags.linsen?['Maus: Die Tür ist offen! Im Keller nebenan liegt noch eine Gießkanne, und in der Kammer steht die Truhe deiner Mutter.','Maus: Wenn du nicht weiterweißt: In deiner Tasche steckt immer ein Tipp.']:
+   ['Maus: Pst, Anna Lena! Die Stiefmutter hat die Tür zum Hof verrammelt. Sie geht erst auf, wenn die zwei Linsensäcke in den Töpfchen oben in den Ecken stehen.','Maus: Schieb die Säcke einfach vor dir her. Wenn sich einer verkeilt, öffne die Tasche und betritt den Raum neu.'])}}]},
+ onPush(){let ok=true;this.map.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='G'){const e=entAt(x,y);if(!e||e.t!=='sack')ok=false}}));
+  if(ok&&!st.flags.linsen){st.flags.linsen=true;ents.forEach(e=>e.push=false);jingle();save();say('Klack! Die Tür zum Hof springt auf.')}}},
+keller:{th:'dark',e:'kueche',name:'Keller',map:[
+"###########",
+"#.........#",
+"#.........#",
+"#.........#",
+"#..........",
+"#.........#",
+"#.........#",
+"#.........#",
+"###########"],
+ ents(){const a=[0,1,2,3,4].map(i=>({t:'fackel',i,x:1+i*2,y:1,solid:true,act(){
+    if(st.flags.licht){toast('Die Fackel brennt ruhig.');return}
+    [i-1,i,i+1].forEach(k=>{if(k>=0&&k<5)st.flags.fk[k]^=1});beep(300+i*60,.08,'triangle',.06);
+    if(allLit()){st.flags.licht=true;jingle();save();say('Alle fünf Fackeln brennen. Hinten im Keller knarrt ein Truhendeckel.')}}}));
+  a.push({t:'schild',x:8,y:6,solid:true,act(){say('In die Wand geritzt: »Brennen alle fünf Fackeln, öffnet sich die Truhe. Aber jede Fackel reißt ihre Nachbarn mit.«')}});
+  a.push({t:'truhe',x:2,y:6,solid:true,open:()=>has('kanne'),act(){
+    if(!st.flags.licht)say('Die Truhe rührt sich nicht. Es ist wohl noch zu dunkel hier.');
+    else if(!has('kanne')){give('kanne');say('In der Truhe liegt eine Gießkanne. Sogar mit Wasser drin.')}
+    else say('Die Truhe ist leer.')}});
+  return a}},
+kammer:{th:'in',w:'kueche',name:'Kammer',map:[
+"###########",
+"#.........#",
+"#.........#",
+"#.........#",
+"..........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"###########"],
+ ents(){const a=[0,1,2].map(i=>({t:'rad',i,x:3+i*2,y:1,solid:true,act(){if(has('kleid'))return;st.flags.code[i]=(st.flags.code[i]+1)%10;beep(500+st.flags.code[i]*30,.05)}}));
+  a.push({t:'truhe',x:5,y:4,solid:true,open:()=>has('kleid'),act(){const c=st.flags.code;
+    if(has('kleid'))say('Die Truhe ist leer. Das Kleid trägst du ja schon.');
+    else if(c[0]===4&&c[1]===5&&c[2]===3){give('kleid');say(['Das Schloss schnappt auf. In der Truhe liegt das Ballkleid deiner Mutter: silbern und voller Glitzer.','Es passt wie angegossen.'])}
+    else say(['Am Deckel klebt ein Zettel: »Drei Zahlen öffnen mich: Tauben im Turm, Fackeln im Keller, Kürbisse im Garten.«','Das Schloss klemmt. Die drei Zahlenräder an der Wand stimmen noch nicht.'])}});
+  a.push({t:'bett',x:8,y:6,solid:true,act(){say('Dein Bett. Für ein Nickerchen ist heute keine Zeit.')}});
+  return a}},
+hof:{th:'out',n:'bruecke',s:'kueche',w:'teich',e:'garten',name:'Hof',map:[
+"#####.#####",
+"#.........#",
+"#.........#",
+"#.........#",
+"...........",
+"#.........#",
+"#.........#",
+"#.........#",
+"#####.#####"],
+ ents(){return[
+  {t:'brunnen',x:3,y:2,solid:true,act(){say('Ein Brunnen. Unten glitzert es, aber das sind nur Münzen von Leuten, die sich eine Fee gewünscht haben.')}},
+  {t:'stief',x:7,y:2,solid:true,act(){say(has('kleid')&&has('schuhe')&&has('kutsche')?['Stiefmutter: Na so was. Kleid, Schuhe, Kutsche. Bild dir bloß nichts ein, um Mitternacht ist der Zauber vorbei!']:
+    ['Stiefmutter: Du willst auf den Ball? In dem Kittel? Besorg dir erst mal ein Kleid und Schuhe und sieh zu, wie du hinkommst.','Stiefmutter: Und um Mitternacht ist sowieso Schluss mit lustig. So steht es im Märchen.'])}},
+  {t:'schild',x:3,y:6,solid:true,act(){say('Aushang: »Die gute Fee ist bis auf Weiteres im Urlaub. Kleider, Schuhe und Kutschen bitte selbst organisieren.«')}},
+  {t:'schild',x:7,y:6,solid:true,act(){say('Wegweiser: Norden Schlossbrücke. Westen Eisteich. Osten Garten. Süden Küche.')}}]}},
+garten:{th:'out',w:'hof',n:'tauben',name:'Garten',map:[
+"#####.#####",
+"#.........#",
+"#.........#",
+"#.........#",
+"..........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"###########"],
+ ents(){return[
+  {t:'kuerbis',x:2,y:2,solid:true,act(){say('Ein Kürbis. Schön rund, aber zu klein für eine Kutsche.')}},
+  {t:'kuerbis',x:8,y:6,solid:true,act(){say('Ein Kürbis. Er schweigt.')}},
+  {t:'kuerbis',x:3,y:6,solid:true,act(){say('Ein Kürbis. Für Suppe gut, für den Ball zu wenig.')}},
+  {t:'scheuche',x:2,y:5,solid:true,act(){say(has('kutsche')?'Vogelscheuche: Schicke Kutsche. Ich würde ja mitkommen, aber ich habe Dienst.':'Vogelscheuche: Der Setzling da drüben wäre gern eine Kutsche. Aber er hat seit Tagen nichts getrunken.')}},
+  {t:'setzling',x:7,y:3,solid:true,act(){
+    if(has('kutsche'))say('Deine Kürbiskutsche. Sie riecht ein bisschen nach Suppe.');
+    else if(has('kanne')){give('kutsche');say(['Du gießt den Setzling. Es rumpelt, es wächst, es quietscht.','Vor dir steht eine Kürbiskutsche. Ganz ohne Fee.'])}
+    else say('Ein Kürbis-Setzling. Er lässt die Blätter hängen.')}}]}},
+tauben:{th:'tower',s:'garten',w:'bruecke',name:'Taubenturm',map:[
+"###########",
+"#.........#",
+"#.........#",
+"#.........#",
+"..........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"#####.#####"],
+ ents(){const a=['blau','rot','gruen','gelb'].map((c,i)=>({t:'glocke',c,x:2+i*2,y:1,solid:true,act(){const B=BELLS[c];beep(B[2],.4,'sine',.12);
+    if(st.flags.lied){toast(B[0]+' läutet.');return}
+    bellSeq.push(c);toast(B[0]+' läutet ('+bellSeq.length+'/4)');
+    if(bellSeq.length===4){const ok=bellSeq.every((v,k)=>v===BELLOK[k]);bellSeq=[];
+      if(ok){st.flags.lied=true;st.notes.push('Taubenlied für den Irrwald: Norden, West, West, Norden.');jingle();save();
+        say(['Die Tauben flattern auf und singen im Chor:','»Nach Norden flieg, dann zweimal West, nach Norden noch, dort tickt der Rest.«','Das Taubenlied steht jetzt in deiner Tasche.'])}
+      else say('Die Tauben gurren enttäuscht. Das war nicht die richtige Reihenfolge.')}}}));
+  const d=[[2,6,'Taube: Gru-gruu. Gelb läutet irgendwann vor Blau.'],[8,6,'Taube: Rot ist weder die Erste noch die Letzte.'],[1,3,'Taube: Grün läutet direkt nach Rot. Gru.'],[9,3,'Taube: Blau ist nicht die Letzte.']];
+  d.forEach(q=>a.push({t:'taube',x:q[0],y:q[1],solid:true,act(){say(st.flags.lied?'Taube: Gru. Schönes Lied, oder?':q[2])}}));
+  a.push({t:'schild',x:5,y:4,solid:true,act(){say('Tafel: »Läute die vier Glocken in der richtigen Reihenfolge, dann singen dir die Tauben ihr Lied. Frag die Tauben, sie wissen wie.«')}});
+  return a},
+ onEnter(){bellSeq=[]}},
+bruecke:{th:'out',s:'hof',w:'wald',e:'tauben',n:'ball',name:'Schlossbrücke',map:[
+"#####=#####",
+"~~~~~=~~~~~",
+"~~~~~=~~~~~",
+"#.........#",
+"...........",
+"#.........#",
+"#.........#",
+"#.........#",
+"#####.#####"],
+ ents(){const f=st.flags.ziege;return[
+  {t:'ziege',x:f?3:5,y:f?3:2,solid:true,act(){
+    if(st.flags.ziege){beep(180,.25,'sawtooth',.05);say(NOE);return}
+    const no=()=>{beep(180,.25,'sawtooth',.05);say(NOE)};
+    say([st.flags.zsehen?'Nöbert steht immer noch mitten auf der Brücke.':'Mitten auf der Brücke steht eine Ziege. Am Halsband steht »Nöbert«. Er sieht nicht aus, als hätte er es eilig.',
+     {t:'Was sagst du zu ihm?',choices:[
+      {t:'Lässt du mich bitte durch?',fn:no},
+      {t:'Möchtest du eine Möhre?',fn:no},
+      {t:'Willst du für immer hier stehen bleiben?',fn(){beep(180,.25,'sawtooth',.05);say([NOE,'Nöbert stutzt. Dann trottet er beleidigt von der Brücke.','Der Weg zum Schloss ist frei.'],()=>{st.flags.ziege=true;jingle();save();build()})}},
+      {t:'Kennst du noch ein anderes Wort?',fn:no}]}]);
+    st.flags.zsehen=true}},
+  {t:'schild',x:8,y:5,solid:true,act(){say('Schild: »Vorsicht, Ziege! Sagt zu allem Nein. Wirklich zu allem.«')}}]}},
+wald:{th:'wood',e:'bruecke',name:'Irrwald',map:[
+"#####.#####",
+"#.........#",
+"#.........#",
+"#.........#",
+"...........",
+"#.........#",
+"#.........#",
+"#.........#",
+"#####.#####"],
+ ents(){return[{t:'schild',x:8,y:3,solid:true,act(){say(['Schild: »Irrwald. Nur wer das Taubenlied kennt, findet hindurch zum Uhrturm. Alle anderen landen wieder hier.«',has('lied')?'Du summst das Taubenlied: Norden, West, West, Norden.':'Du kennst kein Taubenlied. Noch nicht.'])}}]},
+ leave(d){
+  if(waldStep===0&&d==='e')return false;
+  if(d===WALDOK[waldStep]){waldStep++;beep(440+waldStep*80,.1,'triangle',.06);
+    if(waldStep===WALDOK.length){waldStep=0;enter('uhr',5,8,false,d);toast('Der Wald lichtet sich.');return true}
+    const p=d==='n'?[P.x,H-1]:d==='s'?[P.x,0]:d==='w'?[W-1,P.y]:[0,P.y];enter('wald',p[0],p[1],true,d);return true}
+  const was=waldStep;waldStep=0;enter('wald',9,4,true,d);toast(was?'Verlaufen. Du stehst wieder am Waldrand.':'Die Bäume sehen alle gleich aus. Du stehst wieder am Waldrand.');return true}},
+uhr:{th:'tower',name:'Uhrturm',map:[
+"###########",
+"#.........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"#####.#####"],
+ ents(){const pull=dlt=>{if(has('zeiger')){toast('Ohne Zeiger tut sich nichts mehr.');return}
+    st.flags.uhr=((st.flags.uhr-1+dlt+24)%12)+1;uhrZug++;beep(dlt>0?330:260,.1);
+    if(st.flags.uhr===12){give('zeiger');uhrZug=0;say(['Die Turmuhr steht auf zwölf. Mitternacht!','Bevor sie schlagen kann, schraubst du den großen Zeiger ab und steckst ihn ein.','Ohne Zeiger kein Zwölfuhrschlag. Ohne Zwölfuhrschlag kein Ende vom Zauber.']);return}
+    if(uhrZug>=5){uhrZug=0;st.flags.uhr=3;toast('Das Uhrwerk rasselt zurück auf 3.');beep(120,.4,'sawtooth',.05)}
+    else toast('Die Uhr zeigt '+st.flags.uhr+'. (Zug '+uhrZug+'/5)')};
+  return[
+  {t:'uhr',x:5,y:1,solid:true,act(){say(has('zeiger')?'Die Turmuhr ohne Zeiger. Sie sieht ein bisschen ratlos aus.':'Die Turmuhr. Ihr Zeiger steht auf '+st.flags.uhr+'.')}},
+  {t:'hebel',x:3,y:3,solid:true,lab:'+5',act(){pull(5)}},
+  {t:'hebel',x:7,y:3,solid:true,lab:'−2',act(){pull(-2)}},
+  {t:'schild',x:2,y:6,solid:true,act(){say(['Messingtafel: »Linker Hebel: fünf Stunden vor. Rechter Hebel: zwei Stunden zurück.«','»Nach fünf Zügen rasselt das Werk zurück auf 3.«'])}}]},
+ onEnter(){uhrZug=0;if(!has('zeiger'))st.flags.uhr=3},
+ leave(d){if(d==='s'){waldStep=0;enter('wald',9,4,false,d);toast('Du findest zurück zum Waldrand.');return true}return false}},
+teich:{th:'ice',e:'hof',name:'Eisteich',map:[
+"###########",
+"#iiiiioiii#",
+"#ioiiiiiio#",
+"#iiioXoiii#",
+"#iiiioiii..",
+"#oiiiiiioi#",
+"#iiioiiiii#",
+"#iiiiiioii#",
+"###########"],
+ ents(){return has('schuhe')?[]:[{t:'schuhe',x:5,y:3,solid:false,step(){give('schuhe');ents=ents.filter(e=>e.t!=='schuhe');
+   say(['Auf der kleinen Insel stehen zwei gläserne Schuhe, festgefroren, aber unversehrt.','Du ziehst sie an und gleitest damit in einem eleganten Bogen zurück ans Ufer.'],()=>{P.x=9;P.y=4;P.px=9*T;P.py=4*T;P.dir='e';save()})}},
+  ]},
+ onEnter(){if(!has('schuhe')&&!st.flags.eis){st.flags.eis=true;toast('Vorsicht, glatt!')}}},
+ball:{th:'hall',s:'bruecke',name:'Ballsaal',map:[
+"###########",
+"#.........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"#.........#",
+"#####.#####",
+"#.........#",
+"#####.#####"],
+ ents(){const a=[];
+  if(!st.flags.einlass)a.push({t:'wache',x:5,y:6,solid:true,act(){const f=[];if(!has('kleid'))f.push('ein Kleid');if(!has('schuhe'))f.push('Schuhe');if(!has('kutsche'))f.push('eine Kutsche');
+    if(f.length)say('Wache: Halt! Zum Ball nur mit Kleid, Schuhen und Kutsche. Dir fehlt noch: '+f.join(', ')+'.');
+    else if(!has('zeiger'))say(['Wache: Kleid, Schuhe, Kutsche. Alles da.','Wache: Aber ich sag es dir gleich: Um Mitternacht ist der Zauber vorbei, dann stehst du wieder im Kittel da.','Wache: Es sei denn, die Turmuhr schlägt nicht. Der Uhrturm liegt hinter dem Irrwald, westlich der Brücke.']);
+    else say(['Wache: Kleid, Schuhe, Kutsche. Und ist das da in deiner Tasche der Zeiger der Turmuhr?','Wache: Ich habe nichts gesehen. Viel Spaß!'],()=>{st.flags.einlass=true;jingle();save();build()})}});
+  a.push({t:'prinz',x:5,y:2,solid:true,act(){finale()}});
+  a.push({t:'stief',x:8,y:2,solid:true,act(){say('Stiefmutter: Wie kommst du denn hier rein? Na warte, gleich ist Mitternacht!')}});
+  a.push({t:'gast',x:2,y:3,solid:true,c:'#b0527a',act(){say('Gast: Hast du die Ziege am Buffet gesehen? Sie hat alle Häppchen abgelehnt. Lautstark.')}});
+  a.push({t:'gast',x:8,y:4,solid:true,c:'#4f7fb0',act(){say('Gast: Was für ein Kleid! Wer ist deine Fee? Ach, selbst gemacht?')}});
+  a.push({t:'ziege',x:2,y:5,solid:true,act(){beep(180,.25,'sawtooth',.05);say(NOE)}});
+  a.push({t:'uhr',x:5,y:0,solid:true,nohand:true,act(){}});
+  return a}}
+};
+function finale(){const rest=()=>say(['Stiefmutter: Genieß es, solange es dauert! Gleich schlägt es zwölf!','Alle starren auf die Turmuhr. Die Turmuhr hat keinen Zeiger mehr. Der steckt in deiner Tasche.','Es schlägt nicht zwölf. Es schlägt überhaupt nichts.','Prinz: Dann … ist das Fest also noch gar nicht vorbei?',NOE],()=>{jingle();st.flags.ende=true;save();paused=true;$('end').style.display='flex'});
+  say(['Prinz: Oh! Dich habe ich hier noch nie gesehen. Darf ich um diesen Tanz bitten?',{t:'Was antwortest du?',choices:[{t:'Gern. Aber ich führe.',fn(){say('Prinz: Äh. Ja. Natürlich.',rest)}},{t:'Erst das Buffet, dann der Tanz.',fn(){say('Prinz: Eine Frau mit Prioritäten!',rest)}}]}])}
+
+/* ---------- Logik ---------- */
+function tile(x,y){return ROOMS[st.room].map[y][x]}
+function solid(x,y){const c=tile(x,y);return c==='#'||c==='~'||c==='o'||(c==='D'&&!st.flags.linsen)}
+function entAt(x,y){return ents.find(e=>e.x===x&&e.y===y)}
+function build(){ents=ROOMS[st.room].ents()}
+function enter(name,x,y,quiet,dir){if(dir&&st&&!paused){try{snap.getContext('2d').drawImage(cv,0,0);trans={d:dir,t0:now}}catch(e){trans=null}}st.room=name;P.x=x;P.y=y;P.px=x*T;P.py=y*T;mv=null;entry={x,y};build();const r=ROOMS[name];if(r.onEnter)r.onEnter();save();if(!quiet)toast(r.name)}
+function leave(d){const r=ROOMS[st.room];if(r.leave&&r.leave(d))return;const nr=r[d];if(!nr)return;
+  if(st.room==='bruecke'&&d==='w')waldStep=0;
+  if(d==='n')enter(nr,P.x,H-1,false,d);else if(d==='s')enter(nr,P.x,0,false,d);else if(d==='w')enter(nr,W-1,P.y,false,d);else enter(nr,0,P.y,false,d)}
+function startMove(nx,ny,slide){P.x=nx;P.y=ny;mv={sx:P.px,sy:P.py,tx:nx*T,ty:ny*T,t0:now,dur:slide?70:130}}
+function tryMove(d){if(dlg||paused||mv||trans)return;P.dir=d;const dx=DV[d][0],dy=DV[d][1],nx=P.x+dx,ny=P.y+dy;
+  if(nx<0||ny<0||nx>=W||ny>=H){leave(d);return}
+  if(solid(nx,ny))return;
+  const e=entAt(nx,ny);
+  if(e){if(e.push){const bx=nx+dx,by=ny+dy;if(bx<1||by<1||bx>=W-1||by>=H-1||solid(bx,by)||entAt(bx,by))return;e.x=bx;e.y=by;beep(140,.06,'square',.04);startMove(nx,ny);const r=ROOMS[st.room];if(r.onPush)r.onPush();return}
+    if(e.solid)return}
+  startMove(nx,ny)}
+function arrive(){const e=entAt(P.x,P.y);if(e&&e.step){e.step();return}
+  if(tile(P.x,P.y)==='i'){const v=DV[P.dir],nx=P.x+v[0],ny=P.y+v[1];
+    if(nx>=0&&ny>=0&&nx<W&&ny<H&&!solid(nx,ny)&&!(entAt(nx,ny)&&entAt(nx,ny).solid)){startMove(nx,ny,true);return}
+    beep(200,.05,'triangle',.04)}
+  save()}
+function act(){initAudio();if(dlg){advance();return}if(paused||mv||trans)return;const v=DV[P.dir],e=entAt(P.x+v[0],P.y+v[1]);if(e&&e.act)e.act()}
+
+/* ---------- Eingabe ---------- */
+const held=[];
+function press(d){initAudio();if(!held.includes(d))held.push(d)}
+function release(d){const i=held.indexOf(d);if(i>=0)held.splice(i,1)}
+const KEYS={ArrowUp:'n',ArrowDown:'s',ArrowLeft:'w',ArrowRight:'e',w:'n',s:'s',a:'w',d:'e',W:'n',S:'s',A:'w',D:'e'};
+addEventListener('keydown',ev=>{if(KEYS[ev.key]){press(KEYS[ev.key]);ev.preventDefault()}else if(ev.key===' '||ev.key==='Enter'||ev.key==='e'){if(!ev.repeat)act();ev.preventDefault()}});
+addEventListener('keyup',ev=>{if(KEYS[ev.key])release(KEYS[ev.key])});
+[['bu','n'],['bd','s'],['bl','w'],['br','e']].forEach(([id,d])=>{const b=$(id);
+  b.addEventListener('pointerdown',ev=>{ev.preventDefault();b.classList.add('dn');press(d)});
+  ['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>{b.classList.remove('dn');release(d)}))});
+$('abtn').addEventListener('pointerdown',ev=>{ev.preventDefault();$('abtn').classList.add('dn');act()});
+['pointerup','pointercancel','pointerleave'].forEach(n=>$('abtn').addEventListener(n,()=>$('abtn').classList.remove('dn')));
+$('dlg').addEventListener('click',()=>{initAudio();advance()});
+addEventListener('contextmenu',ev=>ev.preventDefault());
+
+/* ---------- Tasche ---------- */
+const INFO={kanne:'Gießkanne, halb voll',kleid:'Ballkleid, silbern mit Glitzer',schuhe:'Gläserne Schuhe, noch etwas kalt',kutsche:'Kürbiskutsche, parkt im Garten',zeiger:'Großer Zeiger der Turmuhr'};
+function tipp(){const f=st.flags;
+  if(!f.linsen)return 'Schieb in der Küche beide Säcke auf die Töpfchen in den oberen Ecken: erst seitlich an die Wand, dann von unten hoch.';
+  if(!has('kanne'))return 'Im Keller westlich der Küche wartet eine Truhe. Bring alle fünf Fackeln gleichzeitig zum Brennen.';
+  if(!has('kutsche'))return 'Der Setzling im Garten östlich vom Hof hat Durst.';
+  if(!f.lied)return 'Im Taubenturm nördlich des Gartens: Hör allen vier Tauben zu. Nur eine Reihenfolge passt zu allen vier Sätzen.';
+  if(!has('kleid'))return 'Die Truhe in der Kammer östlich der Küche will drei Zahlen. Zähl nach: Tauben im Turm, Fackeln im Keller, Kürbisse im Garten.';
+  if(!has('schuhe'))return 'Die Schuhe stehen auf der Insel im Eisteich westlich vom Hof. Auf die Insel rutschst du nur von oben.';
+  if(!has('zeiger'))return 'Der Uhrturm liegt hinter dem Irrwald westlich der Brücke. Folge dort dem Taubenlied. An der Uhr reichen genau fünf Züge.';
+  if(!f.ziege)return 'Nöbert sagt zu allem Nein. Stell ihm eine Frage, bei der dir ein Nein hilft.';
+  if(!f.einlass)return 'Über die Brücke nach Norden ins Schloss, dann mit der Wache reden.';
+  return 'Der Prinz wartet auf der Tanzfläche.'}
+let newArm=false;
+function openBag(){if(dlg||!st)return;paused=true;newArm=false;$('newbtn').textContent='Neues Spiel';$('tipptext').textContent='';
+  let h='<p><b>Dabei:</b></p><ul>'+(st.items.length?st.items.map(i=>'<li>'+INFO[i]+'</li>').join(''):'<li>Noch nichts außer Asche.</li>')+'</ul>';
+  if(st.notes.length)h+='<p><b>Notizen:</b></p><ul>'+st.notes.map(n=>'<li>'+n+'</li>').join('')+'</ul>';
+  h+='<p style="opacity:.7">Ort: '+ROOMS[st.room].name+'</p>';$('bagbody').innerHTML=h;$('bag').style.display='flex'}
+$('bagbtn').onclick=()=>{initAudio();if($('title').style.display!=='none'||$('end').style.display==='flex')return;openBag()};
+$('closebag').onclick=()=>{$('bag').style.display='none';paused=false};
+$('tippbtn').onclick=()=>{$('tipptext').textContent=tipp()};
+$('resetbtn').onclick=()=>{$('bag').style.display='none';paused=false;if(st.room==='wald')waldStep=0;enter(st.room,st.room==='wald'?9:entry.x,st.room==='wald'?4:entry.y)};
+$('newbtn').onclick=()=>{if(!newArm){newArm=true;$('newbtn').textContent='Wirklich neu anfangen?';return}$('bag').style.display='none';begin(true)};
+function begin(neu){initAudio();const s=neu?null:load();st=s||fresh();$('title').style.display='none';$('end').style.display='none';paused=false;waldStep=0;hud();
+  enter(st.room,st.x,st.y,true);
+  if(!s)say(['Es war einmal ein Haus voller Asche, eine Stiefmutter voller Aufträge und eine gute Fee, die leider gerade im Urlaub ist.','Heute Abend ist Ball im Schloss. Anna Lena will hin. Kleid, Schuhe und Kutsche muss sie sich diesmal selbst besorgen.','Die Maus da vorn scheint etwas zu wissen. Stell dich vor sie und drück A.'])}
+$('startbtn').onclick=()=>begin(true);
+$('contbtn').onclick=()=>begin(false);
+$('againbtn').onclick=()=>begin(true);
+{const s=load();if(s&&!s.flags.ende&&(s.flags.linsen||s.items.length))$('contbtn').style.display='inline-block'}
+
+/* ---------- Zeichnen (16-Bit-Look) ---------- */
+let G=g,OX=0,OY=0;
+function R(x,y,w,h,c){G.fillStyle=c;G.fillRect(x+OX,y+OY,w,h)}
+const scv=document.createElement('canvas');scv.width=32;scv.height=32;const sc=scv.getContext('2d',{willReadFrequently:true});
+const dkc=document.createElement('canvas');dkc.width=W*T;dkc.height=H*T;const dk=dkc.getContext('2d');
+const snap=document.createElement('canvas');snap.width=cv.width;snap.height=cv.height;
+const TH={
+ in:{k:'in',a:'#c8935a',hi:'#dca86c',lo:'#a5713d',wt:'#4e2f22',wi:'#5e3a2a',wf:'#8f5f42',wl:'#70462f',wh:'#b07c56'},
+ dark:{k:'st',a:'#4c4860',hi:'#5c5870',lo:'#39354b',wt:'#17141f',wi:'#211d2b',wf:'#353141',wl:'#252130',wh:'#484356'},
+ tower:{k:'st',a:'#b3ab9b',hi:'#c6bfb0',lo:'#958d7d',wt:'#45413b',wi:'#544f48',wf:'#7d776c',wl:'#605a52',wh:'#9a9488'},
+ hall:{k:'hall',a:'#f2e5c8',hi:'#fff6dd',lo:'#dcc89e',wt:'#3a2449',wi:'#4a2f5c',wf:'#6d4683',wl:'#573769',wh:'#e8c46a'},
+ out:{k:'gr',a:'#5ab24a',hi:'#80d060',lo:'#3f9438',b1:'#1f5a2c',b2:'#2f8038',b3:'#58b04a'},
+ wood:{k:'gr',a:'#4a9a42',hi:'#66b854',lo:'#347a30',b1:'#173f22',b2:'#256a30',b3:'#3f9440'},
+ ice:{k:'sn',a:'#f2f8fc',hi:'#ffffff',lo:'#d3e3ee'}};
+const isWall=c=>c==='#'||c==='D';
+function drawTile(m,x,y,th){const o=TH[th],c=m[y][x],X=x*T,Y=y*T,h=(x*7+y*13)%5,h2=(x*11+y*5)%7;
+  const up=y>0?m[y-1][x]:'#',dn=y<H-1?m[y+1][x]:'#';
+  /* Boden */
+  if(o.k==='in'){R(X,Y,T,T,o.a);for(let i=0;i<2;i++){const yy=Y+i*8;R(X,yy,T,1,o.hi);R(X,yy+7,T,1,o.lo);R(X+((x*5+y*3+i*7)%13)+1,yy+1,1,6,o.lo)}if(h2===2)R(X+5,Y+3,3,1,o.lo)}
+  else if(o.k==='st'){R(X,Y,T,T,o.a);R(X,Y+7,T,1,o.lo);R(X,Y+15,T,1,o.lo);R(X+7,Y,1,7,o.lo);R(X+((y%2)?3:12),Y+8,1,7,o.lo);R(X,Y,7,1,o.hi);R(X+8,Y,8,1,o.hi);if(h2===1)R(X+9,Y+2,5,4,o.hi);if(h2===4)R(X+2,Y+10,6,3,o.lo)}
+  else if(o.k==='hall'){const d=(x+y)%2;R(X,Y,T,T,d?o.lo:o.a);R(X,Y,T,1,d?o.a:o.hi);R(X,Y,1,T,d?o.a:o.hi);R(X+3,Y+11,1,1,o.hi);R(X+4,Y+10,1,1,o.hi);R(X+11,Y+4,2,1,d?o.a:o.hi);
+    if(x===5&&c!=='#'){R(X+1,Y,14,T,'#a8283a');R(X+1,Y,1,T,'#e8c46a');R(X+14,Y,1,T,'#e8c46a');R(X+3,Y,10,T,'#c03a4a');if(y%2)R(X+7,Y+7,2,2,'#e8c46a')}}
+  else if(o.k==='gr'){R(X,Y,T,T,o.a);
+    if(h<3){R(X+2+h*4,Y+4,1,2,o.hi);R(X+3+h*4,Y+3,1,2,o.hi);R(X+4+h*4,Y+4,1,2,o.lo)}
+    if(h2<3){R(X+9-h2*3,Y+11,1,2,o.lo);R(X+10-h2*3,Y+10,1,2,o.hi)}
+    if(h2===5)R(X+12,Y+6,2,1,o.lo);
+    if(c==='.'&&th==='out'&&(x*5+y*9)%13===0){const f=['#fff','#ffd84a','#ff9ac0'][(x+y)%3];R(X+6,Y+8,3,1,f);R(X+7,Y+7,1,3,f);R(X+7,Y+8,1,1,'#e8892b')}
+    if(th==='wood'&&c==='.'&&(x*3+y*5+waldStep*7)%11===0){R(X+7,Y+10,2,3,'#f4ead4');R(X+4,Y+7,8,3,'#c8382e');R(X+5,Y+6,6,1,'#c8382e');R(X+6,Y+7,1,1,'#fff');R(X+9,Y+8,1,1,'#fff');R(X+4,Y+9,8,1,'#8f241e')}}
+  else{R(X,Y,T,T,o.a);if(h===1){R(X+3,Y+5,4,1,o.lo);R(X+4,Y+6,4,1,o.lo)}if(h2===3){R(X+9,Y+11,3,1,o.lo)}if(h===3)R(X+11,Y+3,1,1,o.lo)}
+  if(!isWall(c)&&isWall(up)&&o.k!=='gr'&&o.k!=='sn'){R(X,Y,T,2,'rgba(0,0,0,.25)');R(X,Y+2,T,1,'rgba(0,0,0,.1)')}
+  /* Wände */
+  if(isWall(c)){
+    if(o.k==='gr'&&th==='out'){R(X+1,Y+3,14,11,o.b1);R(X+2,Y+1,12,14,o.b1);R(X+2,Y+2,12,10,o.b2);R(X+3,Y+1,10,1,o.b2);R(X+3,Y+3,5,3,o.b3);R(X+9,Y+6,4,2,o.b3);R(X+4,Y+8,2,2,o.b3);R(X+5,Y+3,2,1,o.hi);R(X+2,Y+15,12,1,'rgba(0,0,0,.25)')}
+    else if(th==='wood'||th==='ice'){const b1=th==='ice'?'#2f5a5a':o.b1,b2=th==='ice'?'#4f8a84':o.b2,b3=th==='ice'?'#f6fbfe':o.b3;
+      R(X+3,Y+14,10,2,'rgba(0,0,0,.2)');R(X+6,Y+10,4,5,'#5a3a22');R(X+6,Y+10,1,5,'#7a5232');
+      R(X+1,Y+4,14,8,b1);R(X+3,Y+1,10,12,b1);R(X+2,Y+4,12,6,b2);R(X+4,Y+2,8,9,b2);R(X+4,Y+2,5,3,b3);R(X+3,Y+5,3,2,b3);if(th==='ice'){R(X+9,Y+4,3,1,b3);R(X+8,Y+8,4,1,b3)}else R(X+9,Y+6,3,2,b3)}
+    else{R(X,Y,T,T,o.wt);R(X+1,Y+1,14,14,o.wi);
+      if(!isWall(dn)&&y<H-1){R(X,Y+5,T,11,o.wf);R(X,Y+5,T,1,o.wh);R(X,Y+10,T,1,o.wl);R(X,Y+15,T,1,o.wt);R(X+4,Y+6,1,4,o.wl);R(X+12,Y+6,1,4,o.wl);R(X+8,Y+11,1,4,o.wl);R(X,Y+11,1,4,o.wl);
+        if(th==='hall'){R(X,Y+13,T,2,o.wh);R(X+6,Y+6,4,5,'#3a2449');R(X+7,Y+7,2,3,'#8fb7e8')}
+        if(c==='D'){if(st.flags.linsen){R(X+2,Y+3,12,13,'#2a3a22');R(X+3,Y+5,10,11,'#8fd870');R(X+3,Y+12,10,4,'#5ab24a')}else{R(X+2,Y+3,12,13,'#3a2414');R(X+3,Y+4,10,12,'#8a5a2b');R(X+3,Y+4,10,1,'#a8743f');R(X+7,Y+4,1,12,'#6b431f');R(X+3,Y+9,10,1,'#6b431f');R(X+10,Y+10,2,2,'#e8c46a')}}}}}
+  else if(c==='~'){R(X,Y,T,T,'#3a78c8');R(X,Y+8,T,8,'#3470bd');const s=Math.floor(now/350+x*2+y)%4;R(X+1+s*3,Y+4,5,1,'#9cc8f4');R(X+2+s*3,Y+5,3,1,'#6ea6e4');R(X+10-s*2,Y+11,4,1,'#9cc8f4');
+    if(up!=='~'&&up!=='='){R(X,Y,T,3,'#2a5a9a');R(X,Y+3,T,1,'#cfe6fb')}if(dn!=='~'){R(X,Y+14,T,2,'#cfe6fb')}}
+  else if(c==='='){R(X,Y,T,T,'#3470bd');R(X+1,Y,14,T,'#a87644');for(let i=0;i<4;i++){R(X+1,Y+i*4,14,1,'#c8935a');R(X+1,Y+i*4+3,14,1,'#7b5230')}R(X,Y,2,T,'#5a3a22');R(X+14,Y,2,T,'#5a3a22');R(X,Y+2,2,3,'#8a6238');R(X+14,Y+2,2,3,'#8a6238');R(X,Y+10,2,3,'#8a6238');R(X+14,Y+10,2,3,'#8a6238')}
+  else if(c==='i'||c==='o'||c==='X'){R(X,Y,T,T,'#b4def0');R(X,Y,T,1,'#cdeaf6');const s=(x+y)%3;R(X+3+s*3,Y+3,1,1,'#fff');R(X+4+s*3,Y+4,1,1,'#fff');R(X+5+s*3,Y+5,1,1,'#eaf8fd');R(X+10-s,Y+10,1,1,'#fff');R(X+11-s,Y+11,1,1,'#eaf8fd');if(h2===2)R(X+2,Y+12,5,1,'#9accdf');
+    if(isWall(up)){R(X,Y,T,2,'#8fc0d6')}
+    if(c==='o'){R(X+2,Y+13,13,2,'rgba(40,70,100,.3)');R(X+2,Y+5,12,9,'#3a4350');R(X+3,Y+3,10,11,'#3a4350');R(X+3,Y+5,10,8,'#7d8794');R(X+4,Y+4,8,2,'#7d8794');R(X+4,Y+3,8,3,'#f6fbfe');R(X+3,Y+5,4,1,'#f6fbfe');R(X+8,Y+9,4,3,'#626b78');R(X+4,Y+8,2,2,'#9aa4b0')}
+    if(c==='X'){R(X+1,Y+3,14,11,'#c2d6e2');R(X+2,Y+1,12,14,'#c2d6e2');R(X+2,Y+2,12,11,'#f6fbfe');R(X+3,Y+1,10,1,'#f6fbfe');R(X+3,Y+12,10,1,'#dbe8f0')}}
+  else if(c==='G'){R(X+2,Y+13,12,2,'rgba(0,0,0,.25)');R(X+2,Y+4,12,10,'#22202a');R(X+3,Y+3,10,12,'#22202a');R(X+3,Y+5,10,8,'#5a5a66');R(X+4,Y+4,8,1,'#8a8a96');R(X+4,Y+6,8,6,'#17151c');R(X+5,Y+7,3,1,'#3a3a44')}
+}
+function hero(X,Y,dir,walk){const gown=has('kleid'),hair='#c09a5e',hairL='#e0bd80',hairD='#96743e',skin='#f6cfae',eye='#2a2030';
+  const f=walk?Math.floor(now/95)%4:0,by=Y-(f%2),shoe=has('schuhe')?'#bfe6f8':'#5a3a22',top=gown?'#e6ebf4':'#8a7b6a';
+  R(X+5,Y+14-(f===1?1:0),2,2,shoe);R(X+9,Y+14-(f===3?1:0),2,2,shoe);
+  if(dir!=='n')R(X+3,by-4,10,12,hairD);
+  if(gown){R(X+5,by+4,6,4,top);R(X+3,by+7,10,7,'#cfd6e4');R(X+2,by+10,12,4,'#cfd6e4');R(X+2,by+12,12,2,'#a9b3c9');R(X+5,by+7,6,1,'#a9b3c9');
+    const s=Math.floor(now/220)%3;R(X+4+s*3,by+9,1,1,'#fff');R(X+10-s*2,by+11,1,1,'#fff');R(X+6+s,by+5,1,1,'#fff');R(X+3+s*4,by+13,1,1,'#fff')}
+  else{R(X+4,by+4,8,10,top);R(X+3,by+10,10,4,top);R(X+3,by+12,10,2,'#6a5d4e');R(X+6,by+6,4,7,'#f1eadc');R(X+6,by+12,4,1,'#cfc6b4');R(X+10,by+9,2,2,'#a0563a')}
+  R(X+3,by+5,2,4,top);R(X+11,by+5,2,4,top);R(X+3,by+9,2,1,skin);R(X+11,by+9,2,1,skin);
+  if(dir==='n'){R(X+3,by-7,10,11,hair);R(X+4,by+4,8,4,hair);R(X+5,by+8,6,1,hairD);R(X+5,by-6,5,1,hairL);R(X+4,by-2,1,6,hairD);R(X+11,by-2,1,6,hairD);R(X+7,by-3,1,8,hairD)}
+  else if(dir==='s'){R(X+4,by-4,8,8,skin);R(X+3,by-7,10,4,hair);R(X+4,by-3,2,1,hair);R(X+10,by-3,2,1,hair);R(X+3,by-4,1,10,hair);R(X+12,by-4,1,10,hair);R(X+5,by-6,5,1,hairL);
+    R(X+5,by-1,2,2,eye);R(X+9,by-1,2,2,eye);R(X+5,by-1,1,1,'#fff');R(X+9,by-1,1,1,'#fff');R(X+4,by+1,1,1,'#eaa094');R(X+11,by+1,1,1,'#eaa094');R(X+7,by+2,2,1,'#c9706a');R(X+4,by+2,1,2,'#e8c46a');R(X+11,by+2,1,2,'#e8c46a')}
+  else{const e=dir==='e';R(X+(e?6:3),by-4,7,8,skin);R(X+3,by-7,10,4,hair);R(X+(e?3:9),by-4,4,11,hair);R(X+(e?3:12),by-2,1,8,hairD);R(X+5,by-6,5,1,hairL);R(X+(e?10:4),by-1,2,2,eye);R(X+(e?10:5),by-1,1,1,'#fff');R(X+(e?11:4),by+2,1,1,'#c9706a');R(X+(e?7:8),by+1,1,2,'#e8c46a')}
+  if(gown){R(X+5,by-8,6,1,'#e8c46a');R(X+7,by-9,2,1,'#e8c46a');R(X+7,by-8,2,1,'#8fd0f0')}}
+function person(X,Y,o){R(X+5,Y+14,2,2,'#3a2a2a');R(X+9,Y+14,2,2,'#3a2a2a');R(X+4,Y+4,8,10,o.b);R(X+3,Y+5,1,5,o.b);R(X+12,Y+5,1,5,o.b);R(X+4,Y+11,8,3,o.d);R(X+3,Y+10,1,1,'#f0c8a6');R(X+12,Y+10,1,1,'#f0c8a6');
+  R(X+4,Y-4,8,8,'#f0c8a6');R(X+3,Y-7,10,4,o.h);R(X+3,Y-4,1,4,o.h);R(X+12,Y-4,1,4,o.h);R(X+5,Y-1,2,2,'#2a2030');R(X+9,Y-1,2,2,'#2a2030');R(X+7,Y+2,2,1,'#b86a60')}
+const SHADOW={sack:1,maus:1,stief:1,kuerbis:1,scheuche:1,taube:1,ziege:1,wache:1,prinz:1,gast:1,truhe:1,brunnen:1,bett:1};
+const DRAW={
+ sack(e,X,Y){R(X+3,Y+4,10,11,'#d8c290');R(X+2,Y+7,12,7,'#d8c290');R(X+5,Y+1,6,3,'#d8c290');R(X+5,Y+3,6,1,'#8a6a3c');R(X+10,Y+5,3,9,'#b89e6c');R(X+3,Y+13,10,2,'#b89e6c');R(X+4,Y+6,2,3,'#efe0b8');R(X+6,Y+9,1,1,'#7a5b3a');R(X+8,Y+11,1,1,'#7a5b3a');R(X+7,Y+7,1,1,'#7a5b3a')},
+ maus(e,X,Y){const b=Math.floor(now/600)%2;R(X+5,Y+9,8,5,'#a4a4b0');R(X+6,Y+13,6,1,'#82828e');R(X+3,Y+7+b,5,5,'#a4a4b0');R(X+3,Y+5+b,2,2,'#e0a8b4');R(X+7,Y+5+b,2,2,'#e0a8b4');R(X+4,Y+9+b,1,1,'#111');R(X+2,Y+10+b,1,1,'#f06a8a');R(X+13,Y+12,2,1,'#e0a8b4');R(X+14,Y+11,1,1,'#e0a8b4')},
+ fackel(e,X,Y){R(X+7,Y+6,2,9,'#6b4a2c');R(X+8,Y+6,1,9,'#4a321c');R(X+5,Y+5,6,2,'#3a3a44');R(X+6,Y+7,4,1,'#3a3a44');
+   if(st.flags.fk[e.i]){const f=Math.floor(now/110+e.i)%3;R(X+5,Y+1,6,5,'#e8641c');R(X+6,Y-1-(f===1?1:0),4,4,'#f8a020');R(X+7,Y-2-(f===2?1:0),2,3,'#f8a020');R(X+6,Y+2,4,3,'#ffd84a');R(X+7,Y+1,2,3,'#fff6c0')}},
+ fackel_post(e,X,Y){if(!st.flags.fk[e.i])return;const q=g.createRadialGradient(X+8,Y+3,1,X+8,Y+3,16);q.addColorStop(0,'rgba(255,190,90,.35)');q.addColorStop(1,'rgba(255,190,90,0)');g.fillStyle=q;g.fillRect(X-10,Y-14,36,36)},
+ schild(e,X,Y){R(X+7,Y+9,2,6,'#6b4a2c');R(X+1,Y+2,14,8,'#d0a868');R(X+1,Y+2,14,1,'#ecc888');R(X+1,Y+9,14,1,'#9a7240');R(X+3,Y+4,9,1,'#5a3a1c');R(X+3,Y+6,10,1,'#5a3a1c');R(X+3,Y+8,6,1,'#9a7240')},
+ truhe(e,X,Y){R(X+2,Y+6,12,9,'#8a5a2b');R(X+2,Y+13,12,2,'#5f3f25');R(X+2,Y+6,1,9,'#e8c46a');R(X+13,Y+6,1,9,'#e8c46a');
+   if(e.open()){R(X+2,Y,12,5,'#6b431f');R(X+3,Y+1,10,3,'#8a5a2b');R(X+3,Y+6,10,4,'#1f1408')}else{R(X+2,Y+2,12,5,'#a8743f');R(X+2,Y+2,12,1,'#c8935a');R(X+2,Y+6,12,1,'#5f3f25');R(X+2,Y+2,1,5,'#e8c46a');R(X+13,Y+2,1,5,'#e8c46a');R(X+7,Y+5,2,4,'#e8c46a');R(X+7,Y+7,2,1,'#5f3f25')}},
+ rad(e,X,Y){R(X+1,Y+1,14,14,'#3a3a44');R(X+2,Y+2,12,12,'#8a8a96');R(X+3,Y+3,10,10,'#f6efdc');R(X+3,Y+3,10,2,'#d8ceb4');R(X+3,Y+11,10,2,'#d8ceb4')},
+ rad_post(e,X,Y){g.fillStyle='#2a2010';g.font='bold 9px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(String(st.flags.code[e.i]),X+8,Y+8.5)},
+ bett(e,X,Y){R(X+1,Y-2,14,17,'#6b431f');R(X+2,Y-1,12,15,'#8a5a2b');R(X+2,Y,12,5,'#f6f0e4');R(X+4,Y+1,8,3,'#fff');R(X+2,Y+5,12,9,'#7a5fa0');R(X+2,Y+5,12,1,'#a088c4');R(X+2,Y+12,12,2,'#5a4480')},
+ brunnen(e,X,Y){R(X+1,Y+6,14,9,'#6a6e78');R(X+2,Y+5,12,10,'#9a9ea8');R(X+2,Y+12,12,3,'#7a7e88');R(X+4,Y+7,8,4,'#2f6ab8');R(X+5,Y+8,3,1,'#8fc3ee');R(X+2,Y-4,2,10,'#6b4a2c');R(X+12,Y-4,2,10,'#6b4a2c');R(X,Y-7,16,3,'#a83a2e');R(X+1,Y-8,14,1,'#c85a48');R(X+7,Y-4,2,6,'#8a8a96')},
+ stief(e,X,Y){person(X,Y,{b:'#5e2a66',d:'#42184a',h:'#8a8a96'});R(X+4,Y-9,8,3,'#6a6a76');R(X+6,Y-10,4,1,'#6a6a76');R(X+5,Y-2,2,1,'#2a2030');R(X+9,Y-2,2,1,'#2a2030');R(X+7,Y+4,2,2,'#e8c46a');R(X+7,Y+2,2,1,'#7a2a2a')},
+ kuerbis(e,X,Y){R(X+2,Y+6,12,8,'#f08a24');R(X+3,Y+5,10,10,'#f08a24');R(X+3,Y+12,10,3,'#c86a14');R(X+5,Y+5,1,9,'#c86a14');R(X+10,Y+5,1,9,'#c86a14');R(X+3,Y+7,2,3,'#ffb050');R(X+7,Y+2,2,4,'#3f7a2c');R(X+9,Y+2,2,1,'#3f7a2c')},
+ scheuche(e,X,Y){R(X+7,Y+4,2,12,'#6b4a2c');R(X+1,Y+5,14,2,'#6b4a2c');R(X+4,Y+4,8,7,'#b8683a');R(X+4,Y+9,8,2,'#8a4a26');R(X+6,Y+6,2,2,'#4a7ab0');R(X+1,Y+7,2,2,'#e6d28a');R(X+13,Y+7,2,2,'#e6d28a');R(X+5,Y-3,6,6,'#ecd890');R(X+3,Y-5,10,2,'#7a5b3a');R(X+5,Y-8,6,3,'#7a5b3a');R(X+6,Y-1,1,1,'#222');R(X+9,Y-1,1,1,'#222');R(X+6,Y+1,4,1,'#8a4a26')},
+ setzling(e,X,Y){if(has('kutsche')){R(X-3,Y+13,4,3,'#2a1f1a');R(X+15,Y+13,4,3,'#2a1f1a');R(X-2,Y+14,2,1,'#e8c46a');R(X+16,Y+14,2,1,'#e8c46a');
+    R(X-3,Y+1,22,11,'#f08a24');R(X-1,Y-2,18,16,'#f08a24');R(X-1,Y+11,18,3,'#c86a14');R(X+2,Y-2,1,15,'#c86a14');R(X+13,Y-2,1,15,'#c86a14');R(X-2,Y+2,2,5,'#ffb050');
+    R(X+4,Y+2,8,8,'#5a3a1a');R(X+5,Y+3,6,6,'#fff0b8');R(X+8,Y+3,1,6,'#5a3a1a');R(X+7,Y-5,2,3,'#3f7a2c');R(X+9,Y-5,3,1,'#3f7a2c');R(X+3,Y+13,10,1,'#e8c46a')}
+   else{R(X+3,Y+12,10,3,'#6b4a2c');R(X+4,Y+11,8,1,'#8a6238');R(X+7,Y+6,2,6,'#3f7a2c');R(X+3,Y+8,4,2,'#58a83e');R(X+9,Y+5,4,2,'#58a83e');R(X+4,Y+8,2,1,'#80d060')}},
+ glocke(e,X,Y){const B=BELLS[e.c];R(X+1,Y-2,14,2,'#6b4a2c');R(X+7,Y,2,3,'#3a3a44');R(X+4,Y+3,8,8,B[1]);R(X+5,Y+2,6,1,B[1]);R(X+2,Y+10,12,3,B[1]);R(X+9,Y+3,3,8,'rgba(0,0,0,.2)');R(X+2,Y+12,12,1,'rgba(0,0,0,.25)');R(X+5,Y+4,2,5,'rgba(255,255,255,.5)');R(X+7,Y+13,2,2,'#e8c46a')},
+ taube(e,X,Y){const b=Math.floor(now/500+e.x)%2;R(X+3,Y+7,9,6,'#f6f6fa');R(X+4,Y+12,7,1,'#c8ccd8');R(X+9,Y+3+b,4,5,'#f6f6fa');R(X+13,Y+5+b,2,1,'#f0a030');R(X+11,Y+4+b,1,1,'#222');R(X+2,Y+8,6,3,'#c8ccd8');R(X+1,Y+9,2,2,'#aab0c0');R(X+6,Y+13,1,2,'#f0a030');R(X+9,Y+13,1,2,'#f0a030')},
+ ziege(e,X,Y){const b=Math.floor(now/700)%2;R(X+1,Y+5,11,7,'#f2ecde');R(X+1,Y+10,11,2,'#d4ccb8');R(X+2,Y+12,2,3,'#d4ccb8');R(X+5,Y+12,2,3,'#b8b09c');R(X+9,Y+12,2,3,'#d4ccb8');R(X+2,Y+15,2,1,'#3a2a2a');R(X+9,Y+15,2,1,'#3a2a2a');R(X,Y+4,2,2,'#f2ecde');
+   R(X+9,Y-1+b,6,6,'#f2ecde');R(X+13,Y+3+b,3,3,'#e0d6c0');R(X+9,Y-4+b,1,3,'#9a8a62');R(X+10,Y-5+b,1,2,'#9a8a62');R(X+13,Y-4+b,1,3,'#9a8a62');R(X+14,Y-5+b,1,2,'#9a8a62');R(X+8,Y+b,1,2,'#d4ccb8');
+   R(X+12,Y+1+b,1,2,'#2a2030');R(X+15,Y+4+b,1,1,'#c88');R(X+12,Y+6+b,2,3,'#d4ccb8');R(X+9,Y+6,3,1,'#c03a3a');R(X+10,Y+7,1,1,'#e8c46a')},
+ uhr(e,X,Y){const cx=X+8,cy=Y+5;[[11,'#8a6a2a'],[10,'#e8c46a'],[8,'#fbf6ea']].forEach(q=>{for(let yy=-q[0];yy<=q[0];yy++){const w=Math.round(Math.sqrt(q[0]*q[0]-yy*yy));R(cx-w,cy+yy,w*2,1,q[1])}});
+   for(let i=0;i<12;i++){const a=i*Math.PI/6;R(Math.round(cx+Math.sin(a)*6.5-.5),Math.round(cy-Math.cos(a)*6.5-.5),1,1,i%3?'#8a7a6a':'#2a2030')}},
+ uhr_post(e,X,Y){const cx=X+8,cy=Y+5;if(!has('zeiger')&&!e.nohand){const a=st.flags.uhr*Math.PI/6;g.strokeStyle='#2a2030';g.lineWidth=1.3;g.lineCap='round';g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.sin(a)*5.5,cy-Math.cos(a)*5.5);g.stroke()}g.fillStyle='#a8283a';g.fillRect(cx-1,cy-1,2,2)},
+ hebel(e,X,Y){R(X+2,Y+9,12,6,'#3a3a44');R(X+3,Y+9,10,1,'#6a6a76');R(X+7,Y+1,2,9,'#9a9ea8');R(X+8,Y+1,1,9,'#6a6e78');R(X+5,Y-2,6,5,'#c8382e');R(X+6,Y-1,2,2,'#f08a80')},
+ hebel_post(e,X,Y){g.fillStyle='#fff';g.font='bold 5px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(e.lab,X+8,Y+12.4)},
+ schuhe(e,X,Y){R(X+2,Y+9,6,3,'#bfe6f8');R(X+2,Y+6,2,3,'#bfe6f8');R(X+9,Y+9,6,3,'#bfe6f8');R(X+9,Y+6,2,3,'#bfe6f8');R(X+3,Y+10,3,1,'#fff');R(X+10,Y+10,3,1,'#fff');if(Math.floor(now/300)%2){R(X+6,Y+4,1,3,'#fff');R(X+5,Y+5,3,1,'#fff')}else{R(X+13,Y+4,1,3,'#fff');R(X+12,Y+5,3,1,'#fff')}},
+ wache(e,X,Y){person(X,Y,{b:'#3a52a0',d:'#283a78',h:'#9aa0ac'});R(X+3,Y-8,10,4,'#b8bec8');R(X+4,Y-9,8,1,'#d8dee8');R(X+7,Y-11,2,2,'#c8382e');R(X+4,Y+6,8,1,'#e8c46a');R(X+14,Y-8,1,23,'#6b4a2c');R(X+13,Y-11,3,4,'#d8dee8')},
+ prinz(e,X,Y){person(X,Y,{b:'#2a6a9a',d:'#1c4a72',h:'#5a3a1a'});R(X+4,Y-9,8,2,'#e8c46a');R(X+4,Y-10,1,1,'#e8c46a');R(X+7,Y-10,2,1,'#e8c46a');R(X+11,Y-10,1,1,'#e8c46a');R(X+7,Y-9,2,1,'#c8382e');R(X+4,Y+7,8,1,'#e8c46a');R(X+7,Y+4,2,3,'#f6f0e4');R(X+2,Y+4,2,2,'#e8c46a');R(X+12,Y+4,2,2,'#e8c46a')},
+ gast(e,X,Y){const b=Math.floor(now/400+e.x)%2;person(X,Y-b,{b:e.c,d:'rgba(0,0,0,.25)',h:e.x<5?'#3a2a1a':'#c8a050'});R(X+3,Y+10-b,10,5,e.c)}
+};
+function outline(){const im=sc.getImageData(0,0,32,32),d=im.data,a=new Uint8Array(1024);for(let i=0;i<1024;i++)a[i]=d[i*4+3]>60?1:0;
+  for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=y*32+x;if(a[i])continue;if((x>0&&a[i-1])||(x<31&&a[i+1])||(y>0&&a[i-32])||(y<31&&a[i+32])){d[i*4]=38;d[i*4+1]=26;d[i*4+2]=48;d[i*4+3]=255}}
+  sc.putImageData(im,0,0)}
+function sprite(X,Y,fn){sc.clearRect(0,0,32,32);G=sc;OX=8-X;OY=14-Y;fn();G=g;OX=0;OY=0;outline();g.drawImage(scv,X-8,Y-14)}
+function light(x,y,r){const q=dk.createRadialGradient(x,y,2,x,y,r);q.addColorStop(0,'rgba(0,0,0,1)');q.addColorStop(.6,'rgba(0,0,0,.7)');q.addColorStop(1,'rgba(0,0,0,0)');dk.fillStyle=q;dk.fillRect(x-r,y-r,r*2,r*2)}
+function draw(){g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;
+  if(!st){g.fillStyle='#1b1726';g.fillRect(0,0,cv.width,cv.height);return}
+  let ox=0,oy=0;
+  if(trans){let k=Math.min(1,(now-trans.t0)/TRANS);k=k*k*(3-2*k);const v=DV[trans.d];ox=Math.round(v[0]*(1-k)*W*T);oy=Math.round(v[1]*(1-k)*H*T);g.drawImage(snap,(ox-v[0]*W*T)*S,(oy-v[1]*H*T)*S)}
+  g.setTransform(S,0,0,S,ox*S,oy*S);
+  const r=ROOMS[st.room];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)drawTile(r.map,x,y,r.th);
+  const list=ents.map(e=>({y:e.y*T,f:()=>{const X=e.x*T,Y=e.y*T;if(SHADOW[e.t]){R(X+4,Y+13,8,1,'rgba(0,0,0,.22)');R(X+3,Y+14,10,2,'rgba(0,0,0,.22)')}sprite(X,Y,()=>DRAW[e.t](e,X,Y));const p=DRAW[e.t+'_post'];if(p)p(e,X,Y)}}));
+  list.push({y:P.py+1,f:()=>{const X=Math.round(P.px),Y=Math.round(P.py);R(X+4,Y+13,8,1,'rgba(0,0,0,.22)');R(X+3,Y+14,10,2,'rgba(0,0,0,.22)');sprite(X,Y,()=>hero(X,Y,P.dir,!!mv))}});
+  list.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
+  if(st.room==='keller'){dk.globalCompositeOperation='source-over';dk.clearRect(0,0,W*T,H*T);dk.fillStyle='rgba(8,6,26,'+(st.flags.licht?.3:.82)+')';dk.fillRect(0,0,W*T,H*T);dk.globalCompositeOperation='destination-out';
+    st.flags.fk.forEach((v,i)=>{if(v)light((1+i*2)*T+8,T+6,40)});light(P.px+8,P.py+6,26);g.drawImage(dkc,0,0)}}
+function loop(ts){now=ts;if(trans&&ts-trans.t0>=TRANS)trans=null;
+  if(mv){const k=Math.min(1,(ts-mv.t0)/mv.dur);P.px=mv.sx+(mv.tx-mv.sx)*k;P.py=mv.sy+(mv.ty-mv.sy)*k;if(k>=1){mv=null;arrive()}}
+  else if(st&&!dlg&&!paused&&held.length)tryMove(held[held.length-1]);
+  draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+window.__g={enter,get st(){return st},P,ROOMS,tryMove,act,begin,get ents(){return ents},get dlg(){return dlg},advance};
+</script>
+</body>
+</html>
