@@ -17,7 +17,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hud{height:44px;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:20px}
 #hud .it{opacity:.22;filter:grayscale(1)}#hud .it.on{opacity:1;filter:none}
 #hud .sp{flex:1}
-#bagbtn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:15px}
+#musbtn,#bagbtn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:15px}
 #stage{position:relative;width:100%;aspect-ratio:11/9;background:#000}
 canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 #dlg{position:absolute;left:6px;right:6px;bottom:6px;background:linear-gradient(#27358c,#141c5a);border:3px solid #f4efe6;box-shadow:0 0 0 2px #0c1038,inset 0 0 0 1px #6a78d0;border-radius:6px;padding:10px 12px;font-size:16px;line-height:1.35;display:none}
@@ -48,7 +48,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 <div id="wrap">
   <div id="hud">
     <span class="it" id="i-kleid" title="Kleid">👗</span><span class="it" id="i-schuhe" title="Schuhe">👠</span><span class="it" id="i-kutsche" title="Kutsche">🎃</span><span class="it" id="i-zeiger" title="Uhrzeiger">🕛</span>
-    <span class="sp"></span><button id="bagbtn">Tasche</button>
+    <span class="sp"></span><button id="musbtn">♪ an</button><button id="bagbtn">Tasche</button>
   </div>
   <div id="stage">
     <canvas id="c" width="704" height="576"></canvas>
@@ -99,10 +99,41 @@ function load(){try{const s=JSON.parse(localStorage.getItem(SAVE));if(s&&s.room&
 
 /* ---------- Ton ---------- */
 let ac=null;
-function beep(f,d=.12,type='square',v=.04){try{if(!ac)return;const o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=f;q.gain.setValueAtTime(v,ac.currentTime);q.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(q);q.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function beep(f,d=.12,type='square',v=.04){v=Math.min(.5,v*3.5);try{if(!ac)return;const o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=f;q.gain.setValueAtTime(v,ac.currentTime);q.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(q);q.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 function jingle(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.16),i*110))}
-function initAudio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function initAudio(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0)}if(ac.state!=='running')ac.resume()}catch(e){}}
 
+/* ---------- Musik (eigene Melodien) ---------- */
+const SONGS={
+ haus:{step:.24,lead:'triangle',
+  mel:"E5 - C5 - A4 - C5 E5 D5 - B4 - G4 - B4 D5 C5 - A4 - E4 - A4 C5 B4 - - - - - - - E5 - C5 - A4 - C5 E5 F5 - D5 - A4 - D5 F5 E5 - D5 - C5 - B4 - A4 - - - - - - -",
+  bas:"A2 - E3 - A2 - E3 - G2 - D3 - G2 - D3 - F2 - C3 - F2 - C3 - E2 - B2 - E2 - B2 - A2 - E3 - A2 - E3 - D2 - A2 - D2 - A2 - E2 - B2 - E2 - B2 - A2 - E3 - A2 - - -"},
+ drauss:{step:.17,lead:'square',
+  mel:"G4 B4 D5 - B4 D5 G5 - F#5 - E5 D5 E5 - - - C5 E5 G5 - E5 G5 C6 - B5 - A5 G5 A5 - - - G5 - D5 - B4 - D5 - E5 - C5 - A4 - C5 - D5 C5 B4 A4 G4 - A4 - G4 - - - - - - -",
+  bas:"G2 - D3 - G2 - D3 - D2 - A2 - D2 - A2 - C3 - G3 - C3 - G3 - D3 - A3 - D3 - A3 - G2 - D3 - G2 - D3 - C3 - G3 - A2 - E3 - D3 - A3 - D2 - A2 - G2 - D3 - G2 - - -"},
+ raetsel:{step:.26,lead:'square',
+  mel:"D5 - - F5 E5 - - A4 D5 - - F5 G5 - - - A5 - G5 - F5 - E5 - C#5 - - - - - - - D5 - - F5 E5 - - A4 Bb4 - - D5 C5 - - - A4 - G4 - A4 - C#5 - D5 - - - - - - -",
+  bas:"D2 - A2 - D3 - A2 - D2 - A2 - D3 - A2 - F2 - C3 - F3 - C3 - A2 - E3 - A3 - E3 - D2 - A2 - D3 - A2 - Bb2 - F3 - Bb3 - F3 - A2 - E3 - A2 - E3 - D2 - A2 - D2 - - -"},
+ ball:{step:.3,lead:'square',
+  mel:"C5 A4 C5 F5 - - E5 D5 C5 A4 - - Bb4 G4 Bb4 E5 - - D5 C5 Bb4 A4 - - C5 A4 C5 F5 - - G5 F5 E5 D5 - - Bb4 D5 F5 E5 G5 E5 F5 - - - - -",
+  bas:"F2 A3 A3 F2 A3 A3 C3 G3 G3 F2 A3 A3 G2 Bb3 Bb3 C3 Bb3 Bb3 C3 G3 G3 F2 A3 A3 F2 A3 A3 F2 A3 A3 C3 G3 G3 Bb2 F3 F3 Bb2 F3 F3 C3 G3 G3 F2 A3 A3 F2 - -"}};
+const SONGOF={kueche:'haus',keller:'haus',kammer:'haus',hof:'drauss',garten:'drauss',bruecke:'drauss',teich:'drauss',tauben:'raetsel',uhr:'raetsel',wald:'raetsel',ball:'ball'};
+function midi(t){const m=/^([A-G])(#|b)?(\d)$/.exec(t);if(!m)return null;return 12*(+m[3]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)}
+for(const k in SONGS){const S=SONGS[k];S.m=S.mel.split(' ');S.b=S.bas.split(' ')}
+let mus={song:null,i:0,t:0,gain:null,timer:0,on:true};
+try{mus.on=localStorage.getItem(SAVE+'_musik')!=='aus'}catch(e){}
+function tone(type,m,t,d,v){const f=440*Math.pow(2,(m-69)/12),o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=f;
+  q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(v,t+.01);q.gain.setValueAtTime(v*.7,t+Math.min(.08,d*.5));q.gain.linearRampToValueAtTime(0,t+d);o.connect(q);q.connect(mus.gain);o.start(t);o.stop(t+d+.02)}
+function len(arr,i){let n=1;while(n<4&&arr[(i+n)%arr.length]==='-')n++;return n}
+function schedule(){if(!ac||!mus.song||ac.state!=='running')return;const S=SONGS[mus.song];
+  if(mus.t<ac.currentTime)mus.t=ac.currentTime+.05;
+  while(mus.t<ac.currentTime+.2){const i=mus.i%S.m.length,a=midi(S.m[i]),b=midi(S.b[i%S.b.length]);
+    if(a)tone(S.lead,a,mus.t,S.step*len(S.m,i)*.9,.05);
+    if(b)tone('triangle',b,mus.t,S.step*len(S.b,i%S.b.length)*.85,.12);
+    mus.t+=S.step;mus.i++}}
+function music(name){if(!ac)return;if(!mus.gain){mus.gain=ac.createGain();mus.gain.connect(ac.destination);mus.timer=setInterval(schedule,40)}
+  mus.gain.gain.value=mus.on?.6:0;if(name&&name!==mus.song){mus.song=name;mus.i=0;mus.t=0}}
+function toggleMusic(){mus.on=!mus.on;try{localStorage.setItem(SAVE+'_musik',mus.on?'an':'aus')}catch(e){}if(mus.gain)mus.gain.gain.value=mus.on?.6:0;$('musbtn').textContent=mus.on?'♪ an':'♪ aus'}
 /* ---------- Dialog ---------- */
 function fmt(t){const m=/^([^:]{2,14}): /.exec(t);return m?'<b>'+m[1]+':</b> '+t.slice(m[0].length):t}
 function say(lines,then){dlg={lines:[].concat(lines),i:0,then};showDlg()}
@@ -339,7 +370,7 @@ function tile(x,y){return ROOMS[st.room].map[y][x]}
 function solid(x,y){const c=tile(x,y);return c==='#'||c==='~'||c==='o'||(c==='D'&&!st.flags.linsen)}
 function entAt(x,y){return ents.find(e=>e.x===x&&e.y===y)}
 function build(){ents=ROOMS[st.room].ents()}
-function enter(name,x,y,quiet,dir){if(dir&&st&&!paused){try{snap.getContext('2d').drawImage(cv,0,0);trans={d:dir,t0:now}}catch(e){trans=null}}st.room=name;P.x=x;P.y=y;P.px=x*T;P.py=y*T;mv=null;entry={x,y};build();const r=ROOMS[name];if(r.onEnter)r.onEnter();save();if(!quiet)toast(r.name)}
+function enter(name,x,y,quiet,dir){if(dir&&st&&!paused){try{snap.getContext('2d').drawImage(cv,0,0);trans={d:dir,t0:now}}catch(e){trans=null}}st.room=name;P.x=x;P.y=y;P.px=x*T;P.py=y*T;mv=null;entry={x,y};build();const r=ROOMS[name];if(r.onEnter)r.onEnter();music(SONGOF[name]);save();if(!quiet)toast(r.name)}
 function leave(d){const r=ROOMS[st.room];if(r.leave&&r.leave(d))return;const nr=r[d];if(!nr)return;
   if(st.room==='bruecke'&&d==='w')waldStep=0;
   if(d==='n')enter(nr,P.x,H-1,false,d);else if(d==='s')enter(nr,P.x,0,false,d);else if(d==='w')enter(nr,W-1,P.y,false,d);else enter(nr,0,P.y,false,d)}
@@ -371,7 +402,7 @@ addEventListener('keyup',ev=>{if(KEYS[ev.key])release(KEYS[ev.key])});
 $('abtn').addEventListener('pointerdown',ev=>{ev.preventDefault();$('abtn').classList.add('dn');act()});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>$('abtn').addEventListener(n,()=>$('abtn').classList.remove('dn')));
 $('dlg').addEventListener('click',()=>{initAudio();advance()});
-addEventListener('contextmenu',ev=>ev.preventDefault());
+addEventListener('touchend',initAudio,{passive:true});addEventListener('click',initAudio);addEventListener('contextmenu',ev=>ev.preventDefault());
 
 /* ---------- Tasche ---------- */
 const INFO={kanne:'Gießkanne, halb voll',kleid:'Ballkleid, silbern mit Glitzer',schuhe:'Gläserne Schuhe, noch etwas kalt',kutsche:'Kürbiskutsche, parkt im Garten',zeiger:'Großer Zeiger der Turmuhr'};
@@ -399,6 +430,7 @@ $('newbtn').onclick=()=>{if(!newArm){newArm=true;$('newbtn').textContent='Wirkli
 function begin(neu){initAudio();const s=neu?null:load();st=s||fresh();$('title').style.display='none';$('end').style.display='none';paused=false;waldStep=0;hud();
   enter(st.room,st.x,st.y,true);
   if(!s)say(['Es war einmal ein Haus voller Asche, eine Stiefmutter voller Aufträge und eine gute Fee, die leider gerade im Urlaub ist.','Heute Abend ist Ball im Schloss. Anna Lena will hin. Kleid, Schuhe und Kutsche muss sie sich diesmal selbst besorgen.','Die Maus da vorn scheint etwas zu wissen. Stell dich vor sie und drück A.'])}
+$('musbtn').textContent=mus.on?'♪ an':'♪ aus';$('musbtn').onclick=()=>{initAudio();toggleMusic()};
 $('startbtn').onclick=()=>begin(true);
 $('contbtn').onclick=()=>begin(false);
 $('againbtn').onclick=()=>begin(true);
@@ -526,7 +558,7 @@ function loop(ts){now=ts;if(trans&&ts-trans.t0>=TRANS)trans=null;
   else if(st&&!dlg&&!paused&&held.length)tryMove(held[held.length-1]);
   draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-window.__g={enter,get st(){return st},P,ROOMS,tryMove,act,begin,get ents(){return ents},get dlg(){return dlg},advance};
+window.__g={mus,enter,get st(){return st},P,ROOMS,tryMove,act,begin,get ents(){return ents},get dlg(){return dlg},advance};
 </script>
 </body>
 </html>
